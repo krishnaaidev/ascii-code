@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0c10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Drone Show Portrait</title>
+<style>
+:root{
+  --bg:#f4f4f6;
+  --fg:#17181c;
+  --muted:#5a5d6a;
+  --ac:#b0357a;
+  --btn:#e2e3e8;
+  --btn-hover:#d6d8e0;
+  --border:rgba(23,24,28,.12);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b0c10;
+    --fg:#e8e8ee;
+    --muted:#9ca0b0;
+    --ac:#ff8fc8;
+    --btn:#1c1e26;
+    --btn-hover:#262934;
+    --border:rgba(232,232,238,.12);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;min-height:100dvh;margin:0}
+body{
+  background:var(--bg);
+  color:var(--fg);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  padding:calc(10px + env(safe-area-inset-top,0px)) calc(12px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(12px + env(safe-area-inset-left,0px));
+}
+header{text-align:center;max-width:580px;margin-bottom:6px}
+h1{font-size:clamp(1.05rem,2.8vw,1.25rem);margin:0 0 4px;letter-spacing:-.01em}
+h1 span{color:var(--ac)}
+.subtitle{margin:0;font-size:clamp(.78rem,2vw,.85rem);color:var(--muted);line-height:1.4}
+
+.bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px 10px;
+  justify-content:center;
+  align-items:center;
+  margin:6px 0;
+  width:100%;
+  max-width:640px;
+  font-size:.85rem;
+}
+.ctrl{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  color:var(--fg);
+}
+label.b{
+  background:var(--btn);
+  color:var(--fg);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:8px 14px;
+  min-height:38px;
+  font-size:.85rem;
+  font-weight:500;
+  cursor:pointer;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  transition:background .15s ease,transform .1s ease;
+  user-select:none;
+  touch-action:manipulation;
+}
+label.b:hover{background:var(--btn-hover)}
+label.b:active{transform:translateY(1px)}
+input:focus-visible,
+select:focus-visible,
+label.b:focus-within{
+  outline:2px solid var(--ac);
+  outline-offset:2px;
+}
+input[type=text],
+select{
+  background:var(--btn);
+  color:var(--fg);
+  border:1px solid var(--border);
+  border-radius:8px;
+  padding:7px 10px;
+  min-height:38px;
+  font-size:.85rem;
+  touch-action:manipulation;
+}
+input[type=text]{width:140px}
+select{cursor:pointer}
+@media (max-width:600px){
+  /* Prevent iOS Safari auto-zoom on focus (<16px) and give comfortable touch targets */
+  input[type=text],select{font-size:16px}
+  input[type=text]{width:130px}
+}
+.sr-only{
+  position:absolute;
+  width:1px;
+  height:1px;
+  padding:0;
+  margin:-1px;
+  overflow:hidden;
+  clip:rect(0,0,0,0);
+  clip-path:inset(50%);
+  white-space:nowrap;
+  border:0;
+}
+
+.stage-wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  width:100%;
+  max-width:560px;
+  margin-top:4px;
+}
+.stage{
+  position:relative;
+  background:#02030a;
+  border-radius:14px;
+  border:1px solid var(--border);
+  box-shadow:0 12px 32px rgba(0,0,0,.28);
+  max-width:100%;
+  overflow:hidden;
+}
+.stage.dragover::after{
+  content:"Drop photo to launch drone show";
+  position:absolute;
+  inset:8px;
+  border:2px dashed var(--ac);
+  border-radius:10px;
+  background:rgba(2,3,10,.78);
+  color:#fff;
+  display:grid;
+  place-items:center;
+  font-size:.95rem;
+  font-weight:600;
+  pointer-events:none;
+}
+canvas{display:block;max-width:100%}
+.progress{
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:3px;
+  background:rgba(255,255,255,.1);
+  pointer-events:none;
+}
+.progress-fill{
+  height:100%;
+  width:0%;
+  background:linear-gradient(90deg,#ff8fc8,#ffd6aa);
+}
+.meta{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  width:100%;
+  padding:6px 4px 0;
+  font-size:.78rem;
+  color:var(--muted);
+  font-variant-numeric:tabular-nums;
+}
+.status-msg{
+  min-height:1.2em;
+  margin:4px 0 0;
+  font-size:.8rem;
+  color:var(--ac);
+  text-align:center;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Drone Show <span>Portrait</span></h1>
+  <p class="subtitle">Drones launch from the skyline, form a spinning sphere, then swirl into your portrait. Upload or drop a photo to celebrate.</p>
+</header>
+
+<div class="bar" role="toolbar" aria-label="Drone show controls">
+  <label class="b">
+    Upload photo
+    <input id="file" class="sr-only" type="file" accept="image/*">
+  </label>
+  <label class="ctrl">Name <input id="cap" type="text" value="YOUR NAME" maxlength="20" placeholder="Enter name" aria-label="Name"></label>
+  <label class="ctrl">Occasion
+    <select id="occ" aria-label="Occasion">
+      <option value="birthday">Birthday</option>
+      <option value="valentine">Valentine</option>
+      <option value="anniversary">Anniversary</option>
+      <option value="custom">Name only</option>
+    </select>
+  </label>
+</div>
+
+<p id="msg" class="status-msg" role="status" aria-live="polite"></p>
+
+<main class="stage-wrap">
+  <div id="stage" class="stage">
+    <canvas id="c" role="img" aria-label="Animated drone show forming a portrait above a city skyline"></canvas>
+    <div class="progress" aria-hidden="true"><div id="prog" class="progress-fill"></div></div>
+  </div>
+  <div class="meta">
+    <span id="phase">Launching</span>
+    <span id="count">0 drones</span>
+  </div>
+</main>
+
+<script>
+(() => {
+  'use strict';
+
+  // Fixed configuration: 200 drone columns, 22s show length, backdrop removal always on
+  const cols = 200;
+  const T = 22000;
+
+  const OCCASIONS = {
+    birthday: {
+      line: 'HAPPY BIRTHDAY',
+      launch: '#ff8fc8',
+      sphere: '#ffd6aa',
+      text: 'rgb(255,220,145)',
+      fw: ['#ff4fa3', '#ffd34f', '#6fb7ff', '#b36bff', '#7dffb0']
+    },
+    valentine: {
+      line: "HAPPY VALENTINE'S DAY",
+      launch: '#ff5c8a',
+      sphere: '#ffb3c6',
+      text: 'rgb(255,155,190)',
+      fw: ['#ff2e63', '#ff758f', '#ffb3c6', '#ffd6e0', '#ff4fa3']
+    },
+    anniversary: {
+      line: 'HAPPY ANNIVERSARY',
+      launch: '#ffd180',
+      sphere: '#ffe5b4',
+      text: 'rgb(255,218,165)',
+      fw: ['#ffd34f', '#ff9e64', '#ffe5b4', '#ff7eb6', '#fff0b3']
+    },
+    custom: {
+      line: '',
+      launch: '#ff8fc8',
+      sphere: '#ffcba8',
+      text: 'rgb(255,214,170)',
+      fw: ['#ff4fa3', '#ffd34f', '#6fb7ff', '#b36bff', '#7dffb0']
+    }
+  };
+
+  const cv = document.getElementById('c');
+  const ctx = cv.getContext('2d');
+  const stageEl = document.getElementById('stage');
+  const progEl = document.getElementById('prog');
+  const phaseEl = document.getElementById('phase');
+  const countEl = document.getElementById('count');
+  const msgEl = document.getElementById('msg');
+  const capInput = document.getElementById('cap');
+  const occSelect = document.getElementById('occ');
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  let W = 0;
+  let H = 0;
+  let dr = 1;
+  let src = null;
+  let t0 = 0;
+  let drones = [];
+  let fw = [];
+  let nextFw = 0;
+  let bgc = null;
+  let lastPhase = '';
+  let activeOcc = OCCASIONS[occSelect.value];
+
+  const samp = document.createElement('canvas');
+  const sg = samp.getContext('2d', { willReadFrequently: true });
+
+  const glow = document.createElement('canvas');
+  glow.width = 32;
+  glow.height = 32;
+  (() => {
+    const g = glow.getContext('2d');
+    const r = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    r.addColorStop(0, 'rgba(255,255,255,0.95)');
+    r.addColorStop(0.28, 'rgba(255,220,240,0.45)');
+    r.addColorStop(0.65, 'rgba(255,160,210,0.12)');
+    r.addColorStop(1, 'rgba(255,160,210,0)');
+    g.fillStyle = r;
+    g.fillRect(0, 0, 32, 32);
+  })();
+
+  function hash(n) {
+    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  function ease(x) {
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  }
+
+  function debounce(fn, ms) {
+    let id = 0;
+    return (...args) => {
+      clearTimeout(id);
+      id = setTimeout(() => fn(...args), ms);
+    };
+  }
+
+  function setStatus(text) {
+    msgEl.textContent = text;
+  }
+
+  /* ---------- built-in demo portrait ---------- */
+  function demo() {
+    const c = document.createElement('canvas');
+    c.width = 400;
+    c.height = 520;
+    const g = c.getContext('2d');
+    const TAU = Math.PI * 2;
+
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, 400, 520);
+
+    g.fillStyle = '#4a2a36';
+    g.beginPath();
+    g.moveTo(200, 30);
+    g.bezierCurveTo(40, 40, 50, 330, 60, 520);
+    g.lineTo(340, 520);
+    g.bezierCurveTo(350, 330, 360, 40, 200, 30);
+    g.fill();
+
+    g.strokeStyle = 'rgba(190,130,140,.8)';
+    g.lineWidth = 3;
+    for (let i = 0; i < 46; i++) {
+      const x = 70 + i * 5.6;
+      g.beginPath();
+      g.moveTo(x, 60 + Math.abs(i - 23) * 2);
+      g.quadraticCurveTo(x + (i < 23 ? -14 : 14), 300, x + (i < 23 ? -6 : 6), 520);
+      g.stroke();
+    }
+
+    g.fillStyle = '#d98d68';
+    g.fillRect(168, 370, 64, 150);
+
+    const r = g.createRadialGradient(190, 230, 10, 200, 250, 150);
+    r.addColorStop(0, '#ffe3c4');
+    r.addColorStop(0.6, '#e0956f');
+    r.addColorStop(1, '#c27a60');
+    g.fillStyle = r;
+    g.beginPath();
+    g.ellipse(200, 250, 100, 135, 0, 0, TAU);
+    g.fill();
+
+    g.fillStyle = '#1a0c10';
+    g.beginPath();
+    g.ellipse(163, 222, 20, 9, 0, 0, TAU);
+    g.ellipse(237, 222, 20, 9, 0, 0, TAU);
+    g.fill();
+
+    g.fillStyle = '#8a1f3f';
+    g.beginPath();
+    g.ellipse(200, 310, 32, 12, 0, 0, TAU);
+    g.fill();
+
+    return c;
+  }
+
+  /* ---------- flood-fill backdrop removal ---------- */
+  function maskBG(A, RR, GG, BB, cols, rows) {
+    const N = cols * rows;
+    const pts = [0, cols >> 1, cols - 1];
+    let r0 = 0, g0 = 0, b0 = 0, valid = 0;
+    for (const k of pts) {
+      if (A[k]) {
+        r0 += RR[k];
+        g0 += GG[k];
+        b0 += BB[k];
+        valid++;
+      }
+    }
+    if (!valid) return;
+    r0 /= valid;
+    g0 /= valid;
+    b0 /= valid;
+
+    let borderVar = 0;
+    for (const k of pts) {
+      if (A[k]) {
+        const dr0 = RR[k] - r0, dg0 = GG[k] - g0, db0 = BB[k] - b0;
+        borderVar += dr0 * dr0 + dg0 * dg0 + db0 * db0;
+      }
+    }
+    if (borderVar / valid > 5500) return;
+
+    const neutralBg = Math.abs(r0 - b0) < 25 && Math.abs(r0 - g0) < 25;
+    const close = (k) => {
+      if (!A[k]) return true;
+      if (neutralBg && RR[k] - BB[k] > 18 && RR[k] > GG[k]) return false;
+      const a = RR[k] - r0;
+      const b = GG[k] - g0;
+      const c = BB[k] - b0;
+      return a * a + b * b + c * c < 1800;
+    };
+
+    const st = new Int32Array(N);
+    const seen = new Uint8Array(N);
+    let sp = 0;
+
+    const push = (k) => {
+      if (!seen[k] && close(k)) {
+        seen[k] = 1;
+        st[sp++] = k;
+      }
+    };
+
+    for (let i = 0; i < cols; i++) push(i);
+    for (let j = 0; j < Math.floor(rows * 0.75); j++) {
+      push(j * cols);
+      push(j * cols + cols - 1);
+    }
+
+    while (sp) {
+      const k = st[--sp];
+      A[k] = 0;
+      const x = k % cols;
+      const y = (k / cols) | 0;
+      if (x > 0) push(k - 1);
+      if (x < cols - 1) push(k + 1);
+      if (y > 0) push(k - cols);
+      if (y < rows - 1) push(k + cols);
+    }
+  }
+
+  /* ---------- starry sky + skyline backdrop ---------- */
+  function makeBg() {
+    bgc = document.createElement('canvas');
+    bgc.width = W * dpr;
+    bgc.height = H * dpr;
+    const g = bgc.getContext('2d');
+    g.scale(dpr, dpr);
+
+    const gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, '#01020a');
+    gr.addColorStop(0.58, '#06050f');
+    gr.addColorStop(0.86, '#2b0f45');
+    gr.addColorStop(1, '#7a2a78');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, W, H);
+
+    for (let i = 0; i < 95; i++) {
+      g.globalAlpha = 0.15 + hash(i) * 0.55;
+      g.fillStyle = i % 7 === 0 ? '#ffd8f0' : '#ffffff';
+      const sz = i % 11 === 0 ? 1.8 : 1.1;
+      g.fillRect(hash(i + 500) * W, hash(i + 900) * H * 0.8, sz, sz);
+    }
+    g.globalAlpha = 1;
+
+    let x = -4;
+    let n = 0;
+    while (x < W) {
+      const bw = W * (0.022 + hash(n + 40) * 0.036);
+      const bh = H * (0.03 + hash(n + 80) * 0.075);
+      g.fillStyle = '#07060d';
+      g.fillRect(x, H * 0.975 - bh, bw + 1, bh + H);
+
+      for (let wy = H * 0.975 - bh + 6; wy < H * 0.975 - 3; wy += 9) {
+        for (let wx = x + 3; wx < x + bw - 3; wx += 7) {
+          if (hash(wx * 3 + wy) < 0.16) {
+            g.fillStyle = 'rgba(255,205,140,.55)';
+            g.fillRect(wx, wy, 2, 3);
+          }
+        }
+      }
+      x += bw + 1;
+      n++;
+    }
+  }
+
+  /* ---------- render drone text line ---------- */
+  function addTextLine(targets, text, yStart, maxW, cellS, col) {
+    if (!text) return 0;
+    const tr = 16;
+    const tc = Math.max(1, Math.floor(maxW / cellS));
+    const tcv = document.createElement('canvas');
+    tcv.width = tc;
+    tcv.height = tr;
+    const tg = tcv.getContext('2d');
+    let fs = tr - 2;
+    tg.font = '700 ' + fs + 'px system-ui,sans-serif';
+    while (tg.measureText(text).width > tc * 0.94 && fs > 5) {
+      fs--;
+      tg.font = '700 ' + fs + 'px system-ui,sans-serif';
+    }
+    tg.fillStyle = '#fff';
+    tg.textAlign = 'center';
+    tg.textBaseline = 'middle';
+    tg.fillText(text, tc / 2, tr / 2 + 0.5);
+
+    const td = tg.getImageData(0, 0, tc, tr).data;
+    const tx0 = (W - tc * cellS) / 2;
+    for (let j = 0; j < tr; j++) {
+      for (let i = 0; i < tc; i++) {
+        if (td[(j * tc + i) * 4 + 3] > 110) {
+          targets.push({
+            x: tx0 + i * cellS + cellS / 2,
+            y: yStart + j * cellS + cellS / 2,
+            br: 1,
+            col
+          });
+        }
+      }
+    }
+    return tr * cellS;
+  }
+
+  function computeStageWidth() {
+    const availW = Math.max(240, Math.min(window.innerWidth - 24, 560));
+    const availH = Math.max(320, window.innerHeight - 175);
+    return Math.max(220, Math.min(availW, Math.round(availH / 1.6)));
+  }
+
+  /* ---------- turn the image into drone targets ---------- */
+  function build(img) {
+    if (!img || !img.width) return;
+    activeOcc = OCCASIONS[occSelect.value] || OCCASIONS.birthday;
+
+    const iw = img.width;
+    const ih = img.height;
+
+    W = computeStageWidth();
+    H = Math.round(W * 1.6);
+    cv.width = W * dpr;
+    cv.height = H * dpr;
+    cv.style.width = W + 'px';
+    cv.style.height = H + 'px';
+
+    const rows = Math.max(10, Math.round(cols * ih / iw));
+    const N = cols * rows;
+    const rw = W * 0.9;
+    const rh = H * 0.64;
+    const s = Math.min(rw / cols, rh / rows);
+    const ox = (W - cols * s) / 2;
+    const oy = H * 0.04 + (rh - rows * s) / 2;
+
+    dr = Math.max(1.05, s * 0.42);
+
+    samp.width = cols;
+    samp.height = rows;
+    sg.clearRect(0, 0, cols, rows);
+    sg.drawImage(img, 0, 0, cols, rows);
+    const d = sg.getImageData(0, 0, cols, rows).data;
+
+    const A = new Uint8Array(N);
+    const L = new Float32Array(N);
+    const RR = new Uint8Array(N);
+    const GG = new Uint8Array(N);
+    const BB = new Uint8Array(N);
+
+    for (let k = 0; k < N; k++) {
+      const i4 = k * 4;
+      RR[k] = d[i4];
+      GG[k] = d[i4 + 1];
+      BB[k] = d[i4 + 2];
+      A[k] = d[i4 + 3] >= 128 ? 1 : 0;
+      const lum = (0.299 * RR[k] + 0.587 * GG[k] + 0.114 * BB[k]) / 255;
+      L[k] = Math.pow(lum, 0.72);
+    }
+
+    maskBG(A, RR, GG, BB, cols, rows);
+
+    const targets = [];
+
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const k = r * cols + c;
+        if (!A[k]) continue;
+
+        let lumSharp = L[k];
+        let isEdge = false;
+        if (r > 0 && r < rows - 1 && c > 0 && c < cols - 1) {
+          const avg4 = (L[k - 1] + L[k + 1] + L[k - cols] + L[k + cols]) * 0.25;
+          lumSharp = Math.max(0, Math.min(1, L[k] + (L[k] - avg4) * 0.45));
+          const gx = L[k + 1] - L[k - 1];
+          const gy = L[k + cols] - L[k - cols];
+          if (Math.abs(gx) + Math.abs(gy) > 0.25) isEdge = true;
+        }
+
+        const rc = Math.min(255, Math.pow(RR[k] / 255, 0.72) * 235 + 28);
+        const gc = Math.min(255, Math.pow(GG[k] / 255, 0.72) * 235 + 28);
+        const bc = Math.min(255, Math.pow(BB[k] / 255, 0.72) * 235 + 28);
+        const br = Math.min(1, 0.72 + lumSharp * 0.28 + (isEdge ? 0.08 : 0));
+
+        targets.push({
+          x: ox + c * s + s / 2,
+          y: oy + r * s + s / 2,
+          br,
+          col: 'rgb(' + (rc | 0) + ',' + (gc | 0) + ',' + (bc | 0) + ')'
+        });
+      }
+    }
+
+    /* occasion + name drone text */
+    const nameTxt = capInput.value.trim().toUpperCase();
+    const occTxt = activeOcc.line;
+    const textCell = Math.max(s, W / 130);
+    let ty = Math.min(oy + rows * s + textCell * 2.5, H * 0.71);
+    if (occTxt) {
+      const usedH = addTextLine(targets, occTxt, ty, rw * 0.92, textCell, activeOcc.text);
+      ty += usedH + textCell * 1.5;
+    }
+    if (nameTxt) {
+      addTextLine(targets, nameTxt, ty, rw * 0.88, textCell * 1.15, 'rgb(255,235,215)');
+    }
+
+    for (let i = 0; i < targets.length; i++) {
+      targets[i].key = hash(i * 3 + 1);
+    }
+    targets.sort((a, b) => a.key - b.key);
+
+    const M = Math.max(1, targets.length);
+    drones = targets.map((tg, i) => {
+      const y = 1 - 2 * (i + 0.5) / M;
+      const rad = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = i * 2.399963;
+      return {
+        tx: tg.x,
+        ty: tg.y,
+        br: tg.br ?? 1,
+        col: tg.col,
+        ux: Math.cos(th) * rad,
+        uy: y,
+        uz: Math.sin(th) * rad,
+        gx: W * (0.03 + 0.94 * hash(i + 1)),
+        gy: H * (0.9 + 0.05 * hash(i + 2)),
+        sg: hash(i + 3) < 0.5 ? -1 : 1,
+        ph: hash(i + 4) * 6.283,
+        l0: hash(i + 5) * 0.1,
+        l1: 0.14 + hash(i + 6) * 0.14,
+        m0: 0.5 + hash(i + 7) * 0.16,
+        m1: 0.7 + hash(i + 8) * 0.22
+      };
+    });
+
+    countEl.textContent = drones.length.toLocaleString() + ' drones';
+    makeBg();
+    fw.length = 0;
+    nextFw = 0;
+    t0 = reducedMotion ? performance.now() - T : performance.now();
+  }
+
+  /* ---------- sphere waypoint for one drone ---------- */
+  let sx_ = 0, sy_ = 0, sz_ = 0;
+  function sph(d, ts) {
+    const a = ts * 0.5;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const x1 = d.ux * ca + d.uz * sa;
+    const z1 = -d.ux * sa + d.uz * ca;
+    const y2 = d.uy * 0.97 - z1 * 0.25;
+    const z2 = d.uy * 0.25 + z1 * 0.97;
+    const R = W * 0.27;
+    sx_ = W / 2 + x1 * R;
+    sy_ = H * 0.38 + y2 * R;
+    sz_ = z2;
+  }
+
+  /* ---------- firework sparks ---------- */
+  function burst(x, y) {
+    const n = 28;
+    const colors = activeOcc.fw;
+    const c = colors[(Math.random() * colors.length) | 0];
+    const baseV = 50 + Math.random() * 55;
+    const b = performance.now();
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
+      const v = baseV * (0.75 + Math.random() * 0.4);
+      fw.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, b, c });
+    }
+  }
+
+  /* ---------- render loop ---------- */
+  function frame(now) {
+    requestAnimationFrame(frame);
+
+    const t = now - t0;
+    const f = t / T;
+    const ts = now / 1000;
+    const haloSize = dr * 2.8;
+    const drawHalo = drones.length <= 7500;
+
+    const phase =
+      f < 0.22 ? 'Launching' :
+      f < 0.55 ? 'Sphere formation' :
+      f < 0.92 ? 'Forming portrait' :
+      'Portrait hover';
+    if (phase !== lastPhase) {
+      phaseEl.textContent = phase;
+      lastPhase = phase;
+    }
+    progEl.style.width = Math.min(100, Math.max(0, f * 100)).toFixed(1) + '%';
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    if (bgc) ctx.drawImage(bgc, 0, 0, W, H);
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (let k = 0; k < drones.length; k++) {
+      const d = drones[k];
+      let x, y, al = 1, col = d.col, q;
+
+      if (f < d.l0) {
+        x = d.gx;
+        y = d.gy;
+        al = 0.3;
+        col = activeOcc.launch;
+      } else if (f < d.l1) {
+        q = ease((f - d.l0) / (d.l1 - d.l0));
+        sph(d, ts);
+        x = d.gx + (sx_ - d.gx) * q + Math.sin(q * Math.PI) * d.sg * W * 0.05 * Math.sin(d.ph * 3 + q * 6);
+        y = d.gy + (sy_ - d.gy) * q;
+        col = activeOcc.launch;
+        al = 0.55 + 0.45 * Math.sin(ts * 9 + d.ph);
+      } else if (f < d.m0) {
+        sph(d, ts);
+        x = sx_;
+        y = sy_;
+        al = 0.45 + 0.55 * (sz_ + 1) / 2;
+        col = activeOcc.sphere;
+      } else if (f < d.m1) {
+        q = ease((f - d.m0) / (d.m1 - d.m0));
+        sph(d, ts);
+        const dx = d.tx - sx_;
+        const dy = d.ty - sy_;
+        const sw = Math.sin(q * Math.PI) * d.sg * 0.22;
+        x = sx_ + dx * q - dy * sw;
+        y = sy_ + dy * q + dx * sw;
+        al = (0.7 + 0.3 * Math.sin(ts * 7 + d.ph)) * (q > 0.5 ? d.br : 1);
+        col = q > 0.5 ? d.col : activeOcc.sphere;
+      } else {
+        x = d.tx + (reducedMotion ? 0 : Math.sin(ts * 1.3 + d.ph) * 0.18);
+        y = d.ty + (reducedMotion ? 0 : Math.cos(ts * 1.1 + d.ph) * 0.15);
+        al = (0.88 + 0.12 * Math.sin(ts * 2 + d.ph)) * d.br;
+      }
+
+      if (drawHalo) {
+        ctx.globalAlpha = al * 0.12;
+        ctx.drawImage(glow, x - haloSize / 2, y - haloSize / 2, haloSize, haloSize);
+      }
+
+      ctx.globalAlpha = al;
+      ctx.fillStyle = col;
+      ctx.fillRect(x - dr, y - dr, dr * 2, dr * 2);
+    }
+
+    if (!reducedMotion && f > 0.25 && now > nextFw) {
+      burst(
+        Math.random() < 0.5 ? W * (0.08 + 0.14 * Math.random()) : W * (0.78 + 0.14 * Math.random()),
+        H * (0.08 + 0.38 * Math.random())
+      );
+      nextFw = now + 900 + Math.random() * 1400;
+    }
+
+    let writeIdx = 0;
+    for (let i = 0; i < fw.length; i++) {
+      const p = fw[i];
+      const age = (now - p.b) / 1000;
+      if (age > 1.8) continue;
+      fw[writeIdx++] = p;
+      const px = p.x + p.vx * age * (1 - 0.3 * age);
+      const py = p.y + p.vy * age * (1 - 0.3 * age) + 40 * age * age;
+      ctx.globalAlpha = (1 - age / 1.8) * 0.9;
+      ctx.fillStyle = p.c;
+      ctx.fillRect(px - 1.1, py - 1.1, 2.2, 2.2);
+    }
+    fw.length = writeIdx;
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /* ---------- image loading helper ---------- */
+  function loadImageFile(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setStatus('Please choose an image file (PNG, JPG, WebP, etc.).');
+      return;
+    }
+    setStatus('');
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      src = im;
+      build(im);
+      URL.revokeObjectURL(url);
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(url);
+      setStatus('Could not load that image. Try another file.');
+    };
+    im.src = url;
+  }
+
+  /* ---------- UI wiring ---------- */
+  document.getElementById('file').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    loadImageFile(f);
+    e.target.value = '';
+  });
+
+  ['dragenter', 'dragover'].forEach((ev) => {
+    stageEl.addEventListener(ev, (e) => {
+      e.preventDefault();
+      stageEl.classList.add('dragover');
+    });
+  });
+  ['dragleave', 'drop'].forEach((ev) => {
+    stageEl.addEventListener(ev, (e) => {
+      e.preventDefault();
+      stageEl.classList.remove('dragover');
+    });
+  });
+  stageEl.addEventListener('drop', (e) => {
+    const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    loadImageFile(f);
+  });
+
+  capInput.addEventListener('input', debounce(() => {
+    if (src) build(src);
+  }, 350));
+
+  occSelect.addEventListener('change', () => {
+    if (src) build(src);
+  });
+
+  const onResize = debounce(() => {
+    if (document.activeElement === capInput) return;
+    const nextW = computeStageWidth();
+    if (src && Math.abs(nextW - W) > 12) build(src);
+  }, 200);
+  window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', onResize);
+
+  /* ---------- boot ---------- */
+  src = demo();
+  build(src);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
