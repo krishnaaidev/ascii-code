@@ -208,6 +208,7 @@ footer strong{color:var(--ac);font-weight:600}
       <option value="birthday">Birthday</option>
       <option value="valentine">Valentine</option>
       <option value="anniversary">Anniversary</option>
+      <option value="congrats">Congratulations</option>
       <option value="custom">Name only</option>
     </select>
   </label>
@@ -257,6 +258,13 @@ footer strong{color:var(--ac);font-weight:600}
       sphere: '#ffe5b4',
       text: 'rgb(255,218,165)',
       fw: ['#ffd34f', '#ff9e64', '#ffe5b4', '#ff7eb6', '#fff0b3']
+    },
+    congrats: {
+      line: 'CONGRATULATIONS',
+      launch: '#7dd3fc',
+      sphere: '#fde68a',
+      text: 'rgb(185,230,255)',
+      fw: ['#7dd3fc', '#fde68a', '#a7f3d0', '#f9a8d4', '#c4b5fd']
     },
     custom: {
       line: '',
@@ -461,33 +469,72 @@ footer strong{color:var(--ac);font-weight:600}
 
     const gr = g.createLinearGradient(0, 0, 0, H);
     gr.addColorStop(0, '#01020a');
-    gr.addColorStop(0.58, '#06050f');
-    gr.addColorStop(0.86, '#2b0f45');
-    gr.addColorStop(1, '#7a2a78');
+    gr.addColorStop(0.55, '#070614');
+    gr.addColorStop(0.84, '#281042');
+    gr.addColorStop(0.945, '#6b256f');
+    gr.addColorStop(0.946, '#05040d');
+    gr.addColorStop(1, '#1a0b2e');
     g.fillStyle = gr;
     g.fillRect(0, 0, W, H);
 
-    for (let i = 0; i < 95; i++) {
+    // Subtle upper-sky nebula glow
+    const neb = g.createRadialGradient(W * 0.25, H * 0.22, 0, W * 0.25, H * 0.22, W * 0.55);
+    neb.addColorStop(0, 'rgba(130, 55, 165, 0.14)');
+    neb.addColorStop(1, 'rgba(130, 55, 165, 0)');
+    g.fillStyle = neb;
+    g.fillRect(0, 0, W, H * 0.8);
+
+    // Subtle crescent moon
+    const mx = W * 0.86, my = H * 0.095, mr = Math.max(7, W * 0.022);
+    const mc = document.createElement('canvas');
+    mc.width = mc.height = Math.ceil(mr * 3);
+    const mg = mc.getContext('2d');
+    const mcMid = mc.width / 2;
+    mg.fillStyle = 'rgba(255, 240, 220, 0.72)';
+    mg.beginPath();
+    mg.arc(mcMid, mcMid, mr, 0, Math.PI * 2);
+    mg.fill();
+    mg.globalCompositeOperation = 'destination-out';
+    mg.beginPath();
+    mg.arc(mcMid + mr * 0.42, mcMid - mr * 0.18, mr * 0.88, 0, Math.PI * 2);
+    mg.fill();
+    g.drawImage(mc, mx - mcMid, my - mcMid);
+
+    for (let i = 0; i < 110; i++) {
       g.globalAlpha = 0.15 + hash(i) * 0.55;
-      g.fillStyle = i % 7 === 0 ? '#ffd8f0' : '#ffffff';
-      const sz = i % 11 === 0 ? 1.8 : 1.1;
-      g.fillRect(hash(i + 500) * W, hash(i + 900) * H * 0.8, sz, sz);
+      g.fillStyle = i % 7 === 0 ? '#ffd8f0' : i % 11 === 0 ? '#bfe2ff' : '#ffffff';
+      const sz = i % 13 === 0 ? 1.8 : 1.1;
+      g.fillRect(hash(i + 500) * W, hash(i + 900) * H * 0.82, sz, sz);
     }
     g.globalAlpha = 1;
 
+    const horizon = H * 0.945;
     let x = -4;
     let n = 0;
     while (x < W) {
       const bw = W * (0.022 + hash(n + 40) * 0.036);
-      const bh = H * (0.03 + hash(n + 80) * 0.075);
+      const bh = H * (0.028 + hash(n + 80) * 0.072);
+      const top = horizon - bh;
       g.fillStyle = '#07060d';
-      g.fillRect(x, H * 0.975 - bh, bw + 1, bh + H);
+      g.fillRect(x, top, bw + 1, bh + 2);
 
-      for (let wy = H * 0.975 - bh + 6; wy < H * 0.975 - 3; wy += 9) {
+      // Subtle roof beacon on taller buildings
+      if (bh > H * 0.078 && hash(n + 200) > 0.45) {
+        g.fillStyle = 'rgba(255, 95, 130, 0.65)';
+        g.fillRect(x + bw * 0.5 - 1, top - 3, 2, 2);
+      }
+
+      for (let wy = top + 6; wy < horizon - 3; wy += 9) {
         for (let wx = x + 3; wx < x + bw - 3; wx += 7) {
-          if (hash(wx * 3 + wy) < 0.16) {
-            g.fillStyle = 'rgba(255,205,140,.55)';
+          if (hash(wx * 3 + wy) < 0.17) {
+            g.fillStyle = hash(wx + wy) < 0.2 ? 'rgba(170,220,255,.45)' : 'rgba(255,205,140,.55)';
             g.fillRect(wx, wy, 2, 3);
+            // Water reflection shimmer below horizon
+            const ry = horizon + (horizon - wy) * 0.42;
+            if (ry < H) {
+              g.fillStyle = 'rgba(255,205,140,.14)';
+              g.fillRect(wx - 1, ry, 4, 1.4);
+            }
           }
         }
       }
@@ -728,12 +775,12 @@ footer strong{color:var(--ac);font-weight:600}
 
     for (let k = 0; k < drones.length; k++) {
       const d = drones[k];
-      let x, y, al = 1, col = d.col, q;
+      let x, y, al = 1, col = d.col, q, dSize = dr;
 
       if (f < d.l0) {
         x = d.gx;
         y = d.gy;
-        al = 0.3;
+        al = 0.28;
         col = activeOcc.launch;
       } else if (f < d.l1) {
         q = ease((f - d.l0) / (d.l1 - d.l0));
@@ -746,7 +793,9 @@ footer strong{color:var(--ac);font-weight:600}
         sph(d, ts);
         x = sx_;
         y = sy_;
-        al = 0.45 + 0.55 * (sz_ + 1) / 2;
+        const depth = (sz_ + 1) / 2;
+        al = 0.38 + 0.58 * depth;
+        dSize = dr * (0.72 + 0.38 * depth);
         col = activeOcc.sphere;
       } else if (f < d.m1) {
         q = ease((f - d.m0) / (d.m1 - d.m0));
@@ -761,7 +810,8 @@ footer strong{color:var(--ac);font-weight:600}
       } else {
         x = d.tx + (reducedMotion ? 0 : Math.sin(ts * 1.3 + d.ph) * 0.18);
         y = d.ty + (reducedMotion ? 0 : Math.cos(ts * 1.1 + d.ph) * 0.15);
-        al = (0.74 + 0.10 * Math.sin(ts * 2 + d.ph)) * d.br;
+        const wave = reducedMotion ? 1 : 0.94 + 0.06 * Math.sin(ts * 1.6 - d.tx * 0.014 - d.ty * 0.008);
+        al = (0.74 + 0.10 * Math.sin(ts * 2 + d.ph)) * d.br * wave;
       }
 
       if (drawHalo) {
@@ -771,7 +821,7 @@ footer strong{color:var(--ac);font-weight:600}
 
       ctx.globalAlpha = al;
       ctx.fillStyle = col;
-      ctx.fillRect(x - dr, y - dr, dr * 2, dr * 2);
+      ctx.fillRect(x - dSize, y - dSize, dSize * 2, dSize * 2);
     }
 
     if (!reducedMotion && f > 0.25 && now > nextFw) {
@@ -783,14 +833,25 @@ footer strong{color:var(--ac);font-weight:600}
     }
 
     let writeIdx = 0;
+    ctx.lineWidth = 1.4;
     for (let i = 0; i < fw.length; i++) {
       const p = fw[i];
       const age = (now - p.b) / 1000;
       if (age > 1.8) continue;
       fw[writeIdx++] = p;
+      const prevAge = Math.max(0, age - 0.045);
       const px = p.x + p.vx * age * (1 - 0.3 * age);
       const py = p.y + p.vy * age * (1 - 0.3 * age) + 40 * age * age;
-      ctx.globalAlpha = (1 - age / 1.8) * 0.72;
+      const px0 = p.x + p.vx * prevAge * (1 - 0.3 * prevAge);
+      const py0 = p.y + p.vy * prevAge * (1 - 0.3 * prevAge) + 40 * prevAge * prevAge;
+      const fade = 1 - age / 1.8;
+      ctx.globalAlpha = fade * 0.45;
+      ctx.strokeStyle = p.c;
+      ctx.beginPath();
+      ctx.moveTo(px0, py0);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+      ctx.globalAlpha = fade * 0.78;
       ctx.fillStyle = p.c;
       ctx.fillRect(px - 1.1, py - 1.1, 2.2, 2.2);
     }
